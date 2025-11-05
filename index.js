@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
+import { ethers, Contract } from "ethers";
 
 dotenv.config();
 
@@ -34,7 +35,7 @@ const InvestmentSchema = new mongoose.Schema(
     { collection: "investments" }
 );
 
-const Investment = mongoose.model("Investment", InvestmentSchema);
+export const Investment = mongoose.model("Investment", InvestmentSchema);
 
 // ✅ Save a Transaction (Buy or Sell)
 app.post("/api/investments", async (req, res) => {
@@ -64,65 +65,42 @@ app.post("/api/investments", async (req, res) => {
 });
 
 
-// ✅ Get Summary Stats for Wallet
-app.get("/api/investments/summary/:wallet", async (req, res) => {
+// ✅ Get Only Average Buy Price for Wallet
+app.get("/api/investments/average-buy/:wallet", async (req, res) => {
     try {
-        const wallet = req.params.wallet.toLowerCase(); // Normalize for lookup
+        const wallet = req.params.wallet.toLowerCase();
 
-        const transactions = await Investment.find({ wallet });
+        // Fetch all buy transactions for this wallet
+        const buyTransactions = await Investment.find({ wallet, type: "buy" });
 
-        if (!transactions.length) {
+        if (!buyTransactions.length) {
             return res.json({
                 wallet,
-                totalBuyUSDT: 0,
-                totalSellUSDT: 0,
-                totalTokensBought: 0,
-                totalTokensSold: 0,
                 averageBuyPrice: 0,
-                averageSellPrice: 0,
-                netTokens: 0,
-                netInvested: 0,
+                message: "No buy transactions found for this wallet",
             });
         }
 
-        let totalBuyUSDT = 0,
-            totalSellUSDT = 0,
-            totalTokensBought = 0,
-            totalTokensSold = 0;
+        // Calculate total USDT spent and total tokens bought
+        let totalBuyUSDT = 0;
+        let totalTokensBought = 0;
 
-        transactions.forEach((tx) => {
-            if (tx.type === "buy") {
-                totalBuyUSDT += tx.usdtAmount;
-                totalTokensBought += tx.tokenAmount;
-            } else if (tx.type === "sell") {
-                totalSellUSDT += tx.usdtAmount;
-                totalTokensSold += tx.tokenAmount;
-            }
+        buyTransactions.forEach((tx) => {
+            totalBuyUSDT += tx.usdtAmount;
+            totalTokensBought += tx.tokenAmount;
         });
 
+        // Calculate average buy price
         const averageBuyPrice =
             totalTokensBought > 0 ? totalBuyUSDT / totalTokensBought : 0;
 
-        const averageSellPrice =
-            totalTokensSold > 0 ? totalSellUSDT / totalTokensSold : 0;
-
-        const netTokens = totalTokensBought - totalTokensSold;
-        const netInvested = totalBuyUSDT - totalSellUSDT;
-
         res.json({
             wallet,
-            totalBuyUSDT,
-            totalSellUSDT,
-            totalTokensBought,
-            totalTokensSold,
             averageBuyPrice,
-            averageSellPrice,
-            netTokens,
-            netInvested,
         });
     } catch (error) {
-        console.error("❌ Error fetching investment summary:", error);
-        res.status(500).json({ error: "Failed to calculate summary" });
+        console.error("❌ Error fetching average buy price:", error);
+        res.status(500).json({ error: "Failed to fetch average buy price" });
     }
 });
 
@@ -130,6 +108,67 @@ app.get("/api/investments/summary/:wallet", async (req, res) => {
 app.get("/", (req, res) => {
     res.send("🚀 GoldX Transaction API running successfully!");
 });
+
+
+
+
+//////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////
+///////////////////// EVENT Listner //////////////////////////
+//////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////
+
+// const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+// const goldxAddress = process.env.GOLDX_CONTRACT_ADDRESS;
+// const swapAddress = process.env.SWAP_CONTRACT_ADDRESS;
+// const goldxABI = [
+//     "event Transfer(address indexed from, address indexed to, uint256 value)"
+// ];
+// const swapABI = [
+//     "function currentPrice() public view returns (uint256)"
+// ];
+
+// const goldx = new ethers.Contract(goldxAddress, goldxABI, provider);
+
+// // --- Address of your liquidity pool (where sells go)
+// const LIQUIDITY_POOL = process.env.LIQUIDITY_POOL?.toLowerCase();
+
+// export const startSellListener = () => {
+//     console.log("👂 Sell listener started and running 24/7...");
+
+//     goldx.on("Transfer", async (from, to, value, event) => {
+//         try {
+//             if (to.toLowerCase() === LIQUIDITY_POOL) {
+//                 const tokenAmount = Number(ethers.formatEther(value));
+
+//                 console.log("🔥 Sell detected:", { from, tokenAmount });
+
+//                 const tokenswapContracts = new Contract(
+//                     swapAddress,
+//                     swapABI,
+//                     provider
+//                 );
+
+//                 // --- Get price from an API or your contract
+//                 const priceAt = await tokenswapContracts.currentPrice();
+
+//                 // --- Save to MongoDB
+//                 await Investment.create({
+//                     wallet: from?.toLowerCase(),
+//                     type: "sell",
+//                     priceAt,
+//                     usdtAmount: tokenAmount * priceAt,
+//                     tokenAmount,
+//                 });
+
+//                 console.log("✅ Sell recorded in database");
+//             }
+//         } catch (err) {
+//             console.error("❌ Error processing sell:", err);
+//         }
+//     });
+// };
+
 
 // ✅ Start Server
 const PORT = process.env.PORT || 7438;
