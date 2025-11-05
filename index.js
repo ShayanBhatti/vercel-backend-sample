@@ -66,7 +66,7 @@ app.post("/api/investments", async (req, res) => {
 
 
 // ✅ Get Only Average Buy Price for Wallet
-app.get("/api/investments/average-buy/:wallet", async (req, res) => {
+app.get("/api/investments/summary/:wallet", async (req, res) => {
     try {
         const wallet = req.params.wallet.toLowerCase();
 
