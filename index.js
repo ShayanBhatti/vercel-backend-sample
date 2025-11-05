@@ -35,7 +35,7 @@ const InvestmentSchema = new mongoose.Schema(
     { collection: "investments" }
 );
 
-export const Investment = mongoose.model("Investment", InvestmentSchema);
+const Investment = mongoose.model("Investment", InvestmentSchema);
 
 // ✅ Save a Transaction (Buy or Sell)
 app.post("/api/investments", async (req, res) => {
