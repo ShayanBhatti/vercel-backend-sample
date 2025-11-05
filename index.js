@@ -64,7 +64,6 @@ app.post("/api/investments", async (req, res) => {
     }
 });
 
-
 // ✅ Get Only Average Buy Price for Wallet
 app.get("/api/investments/summary/:wallet", async (req, res) => {
     try {
@@ -81,18 +80,13 @@ app.get("/api/investments/summary/:wallet", async (req, res) => {
             });
         }
 
-        // Calculate total USDT spent and total tokens bought
-        let totalBuyUSDT = 0;
-        let totalTokensBought = 0;
+        // Calculate average of `priceAt`
+        const totalBuyPrice = buyTransactions.reduce(
+            (sum, tx) => sum + tx.priceAt,
+            0
+        );
 
-        buyTransactions.forEach((tx) => {
-            totalBuyUSDT += tx.usdtAmount;
-            totalTokensBought += tx.tokenAmount;
-        });
-
-        // Calculate average buy price
-        const averageBuyPrice =
-            totalTokensBought > 0 ? totalBuyUSDT / totalTokensBought : 0;
+        const averageBuyPrice = totalBuyPrice / buyTransactions.length;
 
         res.json({
             wallet,
@@ -103,6 +97,7 @@ app.get("/api/investments/summary/:wallet", async (req, res) => {
         res.status(500).json({ error: "Failed to fetch average buy price" });
     }
 });
+
 
 // ✅ Health Check
 app.get("/", (req, res) => {
